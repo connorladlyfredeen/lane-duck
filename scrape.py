@@ -208,6 +208,16 @@ def process_swim_data(raw_swim_data: dict, week_offset=0) -> dict:
 
     
 
+def decode_schedule_body(content: bytes) -> str:
+    """The City has served these feeds as UTF-16 (with BOM) and, since ~Oct 2026,
+    as plain UTF-8. Detect by BOM / null bytes rather than assuming one."""
+    if content.startswith((b'\xff\xfe', b'\xfe\xff')):
+        return content.decode('utf-16', errors='replace')
+    if b'\x00' in content[:64]:
+        return content.decode('utf-16-le', errors='replace')
+    return content.decode('utf-8-sig', errors='replace')
+
+
 def process_locations_with_data(locations, good_list_file):
     updated_good_list = []
 
@@ -223,8 +233,7 @@ def process_locations_with_data(locations, good_list_file):
 
             try:
                 response = fetch_with_retries(url)
-                # Decode the response explicitly as UTF-16
-                raw_response = response.content.decode('utf-16', errors='replace')
+                raw_response = decode_schedule_body(response.content)
 
                 # Remove invalid characters at the start of the response
                 cleaned_response = re.sub(r'^[^\{]*', '', raw_response)
